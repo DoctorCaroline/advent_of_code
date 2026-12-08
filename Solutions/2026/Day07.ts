@@ -1,8 +1,16 @@
 import * as utils from "../../AdventOfCodeUtils";
 
+const __identityPattern = /^([A-Z]+) equals ([A-Z]+)$/;
+const __locationPattern = /^([A-Z]+) is at ([+-]?\d+,[+-]?\d+)$/;
+const __relativePattern = /^([A-Z]+) is ([+-]?\d+,[+-]?\d+) from ([A-Z]+)$/;
+const __bisectionPattern = /^([A-Z]+) is between ([A-Z]+) and ([A-Z]+)$/;
+
 /** Day 7 Solution */
 export function solution(rawInput: string[]): utils.Solution {
 
+	__addHiddenRelationships(rawInput);
+
+	const identities: Map<string, string[]> = new Map();
 	const locations: Map<string, number[]> = new Map();
 	const relatives: Map<string, IRelative[]> = new Map();
 	const bisections: Map<string, string[][]> = new Map();
@@ -11,12 +19,24 @@ export function solution(rawInput: string[]): utils.Solution {
 	const unassignedNames: Set<string> = new Set();
 
 	for (const direction of rawInput) {
-		const locationMatch = direction.match(/^([A-Z]+) is at ([+-]?\d+,[+-]?\d+)$/);
+
+		const identityMatch = direction.match(__identityPattern);
+		if (identityMatch) {
+			const id1 = identities.get(identityMatch[1]) || [];
+			if (!id1.includes(identityMatch[2])) { id1.push(identityMatch[2]); }
+			identities.set(identityMatch[1], id1);
+
+			const id2 = identities.get(identityMatch[2]) || [];
+			if (!id2.includes(identityMatch[1])) { id2.push(identityMatch[1]); }
+			identities.set(identityMatch[2], id2);
+		}
+
+		const locationMatch = direction.match(__locationPattern);
 		if (locationMatch) {
 			locations.set(locationMatch[1], locationMatch[2].split(",").map(n => +n));
 			continue;
 		}
-		const relativeMatch = direction.match(/^([A-Z]+) is ([+-]?\d+,[+-]?\d+) from ([A-Z]+)$/);
+		const relativeMatch = direction.match(__relativePattern);
 		if (relativeMatch) {
 			const delta = relativeMatch[2].split(",").map(n => +n);
 			const rel1 = relatives.get(relativeMatch[1]) || relatives.set(relativeMatch[1], []).get(relativeMatch[1])!;
@@ -27,7 +47,7 @@ export function solution(rawInput: string[]): utils.Solution {
 			unassignedNames.add(relativeMatch[3]);
 			continue;
 		}
-		const bisectionMatch = direction.match(/^([A-Z]+) is between ([A-Z]+) and ([A-Z]+)$/);
+		const bisectionMatch = direction.match(__bisectionPattern);
 		if (bisectionMatch) {
 			const bisect1 = bisections.get(bisectionMatch[1]) || bisections.set(bisectionMatch[1], []).get(bisectionMatch[1])!;
 			const extend2 = extensions.get(bisectionMatch[2]) || extensions.set(bisectionMatch[2], []).get(bisectionMatch[2])!;
@@ -41,7 +61,6 @@ export function solution(rawInput: string[]): utils.Solution {
 		}
 	}
 
-	let moreEffort = false;
 	while (true) {
 		const size = unassignedNames.size;
 		for (const name of unassignedNames) {
@@ -50,6 +69,18 @@ export function solution(rawInput: string[]): utils.Solution {
 			if (location) {
 				unassignedNames.delete(name);
 				continue;
+			}
+
+			const identity = identities.get(name);
+			if (identity) {
+				for (const id of identity) {
+					const idLoc = locations.get(id);
+					if (idLoc) {
+						locations.set(name, idLoc);
+						unassignedNames.delete(name);
+						continue;
+					}
+				}
 			}
 
 			const relative = relatives.get(name);
@@ -75,20 +106,6 @@ export function solution(rawInput: string[]): utils.Solution {
 						unassignedNames.delete(name);
 						continue;
 					}
-					if (moreEffort) {
-						for (const key of bisections.keys()) {
-							if (!locations.get(key)) { continue; }
-							const otherBisective = bisections.get(key)!;
-							for (const otherBisection of otherBisective) {
-								if (otherBisection[0] === bisection[0] && otherBisection[1] === bisection[1]) {
-									locations.set(name, locations.get(key)!);
-									moreEffort = false;
-									break;
-								}
-							}
-							if (locations.get(name)) { break; }
-						}
-					}
 				}
 			}
 
@@ -101,32 +118,65 @@ export function solution(rawInput: string[]): utils.Solution {
 						locations.set(name, loc);
 						unassignedNames.delete(name);
 					}
-					if (moreEffort) {
-						for (const key of extensions.keys()) {
-							if (!locations.get(key)) { continue; }
-							const otherExtensive = extensions.get(key)!;
-							for (const otherExtension of otherExtensive) {
-								if (otherExtension[0] === extension[0] && otherExtension[1] === extension[1]) {
-									locations.set(name, locations.get(key)!);
-									moreEffort = false;
-									break;
-								}
-							}
-							if (locations.get(name)) { break; }
-						}
-					}
 				}
 			}
 		}
-		if (size === unassignedNames.size) {
-			if (moreEffort) { break; }
-			moreEffort = true;
-		}
+		if (size === unassignedNames.size) { break; }
 	}
 
 	console.log(unassignedNames.size);
 
 	return [locations.get("SHOVEL")!, locations.get("X")!];
+}
+
+function __addHiddenRelationships(rawInput: string[]): void {
+	__normalizeRelatives(rawInput);
+	__addRedundantBisections(rawInput);
+	__addRedundantExtensions(rawInput);
+}
+
+function __normalizeRelatives(rawInput: string[]): void {
+	for (let idx = 0; idx < rawInput.length; idx++) {
+		const relativeMatch = rawInput[idx].match(__relativePattern);
+		if (!relativeMatch || relativeMatch[2].startsWith("+")) { continue; }
+		const delta = relativeMatch[2].split(",").map(n => -(+n));
+		const newRule = `${relativeMatch[3]} is ${delta} from ${relativeMatch[1]}`;
+		rawInput[idx] = newRule;
+	}
+}
+
+function __addRedundantBisections(rawInput: string[]): void {
+	for (let idxA = 0; idxA < rawInput.length - 1; idxA++) {
+		const bisectionMatchA = rawInput[idxA].match(__bisectionPattern);
+		if (!bisectionMatchA) { continue; }
+		for (let idxB = idxA + 1; idxB < rawInput.length; idxB++) {
+			const bisectionMatchB = rawInput[idxB].match(__bisectionPattern);
+			if (!bisectionMatchB) { continue; }
+			const endsA = bisectionMatchA.slice(2, 4).sort();
+			const endsB = bisectionMatchB.slice(2, 4).sort();
+			if (endsA[0] !== endsB[0] || endsA[1] !== endsB[1]) { continue; }
+			rawInput.push(bisectionMatchA[1] + " equals " + bisectionMatchB[1]);
+		}
+	}
+}
+
+function __addRedundantExtensions(rawInput: string[]): void {
+	for (let idxA = 0; idxA < rawInput.length - 1; idxA++) {
+		const bisectionMatchA = rawInput[idxA].match(__bisectionPattern);
+		if (!bisectionMatchA) { continue; }
+		for (let idxB = idxA + 1; idxB < rawInput.length; idxB++) {
+			const bisectionMatchB = rawInput[idxB].match(__bisectionPattern);
+			if (!bisectionMatchB) { continue; }
+			if (bisectionMatchA[1] !== bisectionMatchB[1]) { continue; }
+			const sliceA = bisectionMatchA.slice(2, 4);
+			const sliceB = bisectionMatchB.slice(2, 4);
+			const pair: string[] = [];
+			sliceA.forEach(el => !sliceB.includes(el) && pair.push(el));
+			sliceB.forEach(el => !sliceA.includes(el) && pair.push(el));
+			if (pair.length !== 2) { continue; }
+			rawInput.push(pair[0] + " equals " + pair[1]);
+		}
+	}
 }
 
 interface IRelative {
