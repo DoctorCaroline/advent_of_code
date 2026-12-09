@@ -8,7 +8,7 @@ const __bisectionPattern = /^([A-Z]+) is between ([A-Z]+) and ([A-Z]+)$/;
 /** Day 7 Solution */
 export function solution(rawInput: string[]): utils.Solution {
 
-	__addHiddenRelationships(rawInput);
+	__addImplicitRelationships(rawInput);
 
 	const identities: Map<string, string[]> = new Map();
 	const locations: Map<string, number[]> = new Map();
@@ -114,7 +114,7 @@ export function solution(rawInput: string[]): utils.Solution {
 				for (const extension of extensive) {
 					const [locA, locB] = extension.map(n => locations.get(n));
 					if (locA && locB) {
-						const loc = [2 * locB[0] - locA[0], 2 * locB[1] - locB[1]];
+						const loc = [2 * locB[0] - locA[0], 2 * locB[1] - locA[1]];
 						locations.set(name, loc);
 						unassignedNames.delete(name);
 					}
@@ -124,15 +124,14 @@ export function solution(rawInput: string[]): utils.Solution {
 		if (size === unassignedNames.size) { break; }
 	}
 
-	console.log(unassignedNames.size);
-
 	return [locations.get("SHOVEL")!, locations.get("X")!];
 }
 
-function __addHiddenRelationships(rawInput: string[]): void {
+function __addImplicitRelationships(rawInput: string[]): void {
 	__normalizeRelatives(rawInput);
 	__addRedundantBisections(rawInput);
 	__addRedundantExtensions(rawInput);
+	__addRedundantRelationsAndProjectedBisections(rawInput);
 }
 
 function __normalizeRelatives(rawInput: string[]): void {
@@ -175,6 +174,38 @@ function __addRedundantExtensions(rawInput: string[]): void {
 			sliceB.forEach(el => !sliceA.includes(el) && pair.push(el));
 			if (pair.length !== 2) { continue; }
 			rawInput.push(pair[0] + " equals " + pair[1]);
+		}
+	}
+}
+
+function __addRedundantRelationsAndProjectedBisections(rawInput: string[]): void {
+	const relativesOnly = rawInput.map(line => line.match(__relativePattern)).filter(Boolean).map(match => [...match!].slice(1, 4)) as string[][];
+	for (const idx in relativesOnly) {
+		while (relativesOnly[idx][1].includes("+")) { relativesOnly[idx][1] = relativesOnly[idx][1].replace("+", ""); } 
+	}
+	relativesOnly.sort((a, b) => a[1].localeCompare(b[1]));
+	for (let idxA = 0; idxA < relativesOnly.length - 1; idxA++) {
+		const idxB = idxA + 1;
+		if (relativesOnly[idxA][1] !== relativesOnly[idxB][1]) { continue; }
+		if (relativesOnly[idxA][0] !== relativesOnly[idxB][0] && relativesOnly[idxA][2] === relativesOnly[idxB][2]) {
+			rawInput.push(relativesOnly[idxA][0] + " equals " + relativesOnly[idxB][0]);
+		}
+		if (relativesOnly[idxA][0] === relativesOnly[idxB][0] && relativesOnly[idxA][2] !== relativesOnly[idxB][2]) {
+			rawInput.push(relativesOnly[idxA][2] + " equals " + relativesOnly[idxB][2]);
+		}
+		if (relativesOnly[idxA][0] !== relativesOnly[idxB][0] && relativesOnly[idxA][2] !== relativesOnly[idxB][2]) {
+			__tryAddProjectedBisection(rawInput, relativesOnly[idxA], relativesOnly[idxB]);
+		}
+	}
+}
+
+function __tryAddProjectedBisection(rawInput: string[], relA: string[], relB: string[]): void {
+	const bisectionsOnly = rawInput.map(line => line.match(__bisectionPattern)).filter(Boolean).map(match => [...match!].slice(1, 4)) as string[][];
+	for (const bisectionA of bisectionsOnly) {
+		if (!bisectionA.slice(1).includes(relA[0]) || !bisectionA.slice(1).includes(relB[0])) { continue; }
+		for (const bisectionB of bisectionsOnly) {
+			if (!bisectionB.slice(1).includes(relA[2]) || !bisectionB.slice(1).includes(relB[2])) { continue; }
+			rawInput.push(`${bisectionA[0]} is ${relB[1]} from ${bisectionB[0]}`);
 		}
 	}
 }
