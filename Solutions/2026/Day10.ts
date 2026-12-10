@@ -56,7 +56,7 @@ function __pathfind(subregion: string[][]): number {
 function __broadcastPathfind(region: string[][], subregions: number): number {
 	const robots = __findRobots(region, subregions);
 	__labelDistances(region);
-	const queue: utils.Heap<IBroadcastQueueState> = new utils.Heap(__compareQueueStates);
+	const queue: utils.Heap<IBroadcastQueueState> = new utils.Heap((a, b) => a.bestCase - b.bestCase);
 	const state: IBroadcastQueueState = {
 		cost: 0,
 		bestCase: __bestCaseStepsRemaining(region, robots),
@@ -64,9 +64,12 @@ function __broadcastPathfind(region: string[][], subregions: number): number {
 	};
 	queue.add(state);
 	const visited: Set<string> = new Set();
-	visited.add(JSON.stringify(robots));
 	while (true) {
 		const state = queue.pop()!;
+		if (state.bestCase === state.cost) { return state.cost; }
+		const robotsStr = JSON.stringify(state.robots);
+		if (visited.has(robotsStr)) { continue; }
+		visited.add(robotsStr);
 		for (const direction of utils._getAdjacents([0, 0])) {
 			const nextRobots = state.robots.map(robot => [...robot]);
 			for (const robot of nextRobots) {
@@ -75,17 +78,13 @@ function __broadcastPathfind(region: string[][], subregions: number): number {
 				robot[0] = target[0];
 				robot[1] = target[1];
 			}
-			const nextRobotsStr = JSON.stringify(nextRobots);
-			if (visited.has(nextRobotsStr)) { continue; }
 			const bestCase = __bestCaseStepsRemaining(region, nextRobots);
 			const newCost = state.cost + 1;
-			if (bestCase === 0) { return newCost; }
 			const newState = {
 				cost: newCost,
 				bestCase: bestCase + newCost,
 				robots: nextRobots,
 			};
-			visited.add(nextRobotsStr);
 			queue.add(newState);
 		}
 	}
@@ -129,12 +128,6 @@ function __bestCaseStepsRemaining(region: string[][], robots: number[][]): numbe
 	let max = 0;
 	for (const robot of robots) { max = Math.max(max, +region[robot[0]][robot[1]]); }
 	return max;
-}
-
-function __compareQueueStates(stateA: IBroadcastQueueState, stateB: IBroadcastQueueState): number {
-	const bestCaseDiff = stateA.bestCase - stateB.bestCase;
-	if (bestCaseDiff !== 0) { return bestCaseDiff; }
-	return stateA.cost - stateB.cost;
 }
 
 interface IBroadcastQueueState {
