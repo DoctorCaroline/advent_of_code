@@ -44,6 +44,7 @@ export function solution(rawInput: string[]): utils.Solution {
  *  - The size of that max-powered square
  */
 function __sampleCell(grid: number[][], x0: number, y0: number): ICellSample {
+	debugger;
 	const out: ICellSample = {
 		maxPower: MIN,
 		power3x3: MIN,
@@ -57,7 +58,7 @@ function __sampleCell(grid: number[][], x0: number, y0: number): ICellSample {
 			power += grid[xi][y0 + delta];
 		}
 		// Row
-		for (let yi = y0; Math.max(x0, y0) < y0 + delta; yi++) {
+		for (let yi = y0; yi < y0 + delta; yi++) {
 			power += grid[x0 + delta][yi];
 		}
 		// ^^^ Above loops have slightly different conditions to prevent double-counting of vertex
