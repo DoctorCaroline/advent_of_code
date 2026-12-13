@@ -12,7 +12,7 @@ export function solution(rawInput: string[]): utils.Solution {
 		}
 	}
 
-	for (let v1 = 0; v1 < vertices.length; v1++) {
+	for (let v1 = 0; v1 < vertices.length - 1; v1++) {
 		for (let v2 = v1 + 1; v2 < vertices.length; v2++) {
 			const vertex1 = vertices[v1];
 			const vertex2 = vertices[v2];
