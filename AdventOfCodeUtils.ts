@@ -163,7 +163,7 @@ export function _memo<F extends (...args: any) => any>(fn: F): (...args: Paramet
 }
 
 /** Generates a linked list from an array and returns the initial value of the list */
-export function _makeLinkedList<T>(arr: T[]): LinkedListEntry<T> | null {
+export function _makeLinkedList<T>(arr: T[], isCircular?: boolean): LinkedListEntry<T> | null {
 	if (!arr.length) { return null; }
 	const initial: LinkedListEntry<T> = {
 		value: arr.shift()!,
@@ -173,6 +173,10 @@ export function _makeLinkedList<T>(arr: T[]): LinkedListEntry<T> | null {
 	let previous = initial;
 	while (arr.length) {
 		previous = _linkedListInsertAfter(previous, arr.shift()!);
+	}
+	if (isCircular) {
+		previous.next = initial;
+		initial.prev = previous;
 	}
 	return initial;
 }
